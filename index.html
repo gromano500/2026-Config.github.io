@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Config — Figma Annual Conference</title>
+<style>
+  *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --black: #000000;
+    --white: #ffffff;
+    --orange: #FF5C28;
+    --green: #1AE05A;
+    --blue: #00AAFF;
+    --yellow: #FFE600;
+    --pink: #F5C5C5;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    background: var(--black);
+    overflow-x: hidden;
+  }
+
+  body {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    font-family: 'Arial Black', sans-serif;
+    position: relative;
+  }
+
+  /* ── HERO SECTION ── */
+  .hero {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 100vh;
+    position: relative;
+    padding: 60px 40px;
+  }
+
+  /* Logo */
+  .logo-wrap {
+    position: relative;
+    z-index: 10;
+    margin-bottom: 48px;
+  }
+
+  .logo-wrap img {
+    width: clamp(280px, 55vw, 820px);
+    height: auto;
+    display: block;
+  }
+
+  /* Tile river container — sits over the text */
+  .tile-river {
+    position: relative;
+    width: 100%;
+    height: clamp(220px, 35vw, 480px);
+    overflow: hidden;
+    z-index: 5;
+    margin-bottom: -20px; /* overlap the text slightly */
+    cursor: default;
+  }
+
+  /* Each tile lane */
+  .tile {
+    position: absolute;
+    border-radius: 6px;
+    will-change: transform;
+    user-select: none;
+    pointer-events: all;
+    transition: box-shadow 0.2s;
+  }
+
+  /* Pause on any tile hover — handled in JS but we give a hover cursor */
+  .tile-river.paused .tile {
+    animation-play-state: paused !important;
+  }
+
+  /* Heading */
+  .headline-wrap {
+    position: relative;
+    z-index: 4;
+    text-align: center;
+    line-height: 1;
+  }
+
+  .headline {
+    font-family: 'Helvetica Neue', 'Arial Black', 'Impact', sans-serif;
+    font-weight: 900;
+    font-size: clamp(38px, 7.5vw, 120px);
+    color: var(--white);
+    letter-spacing: -0.02em;
+    text-transform: uppercase;
+    line-height: 0.92;
+  }
+
+  .headline .line2 {
+    display: block;
+    margin-top: 0.04em;
+  }
+
+  /* Subtle scroll hint */
+  .scroll-hint {
+    position: absolute;
+    bottom: 28px;
+    left: 50%;
+    transform: translateX(-50%);
+    color: rgba(255,255,255,0.3);
+    font-size: 11px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    font-family: 'Helvetica Neue', sans-serif;
+    font-weight: 400;
+    animation: blink 2.5s infinite;
+  }
+
+  @keyframes blink {
+    0%, 100% { opacity: 0.3; }
+    50% { opacity: 0.8; }
+  }
+
+  /* ── TILE ANIMATIONS ── */
+  /* We'll use CSS keyframes for infinite scroll, one per tile speed */
+  @keyframes slideLeft {
+    from { transform: translateX(0); }
+    to   { transform: translateX(-100vw); }
+  }
+
+  /* Responsive tweaks */
+  @media (max-width: 600px) {
+    .hero { padding: 40px 16px; }
+    .tile-river { height: 160px; }
+  }
+</style>
+</head>
+<body>
+
+<section class="hero">
+
+  <!-- Logo -->
+  <div class="logo-wrap">
+    <img src="Config_logo.png" alt="Config" />
+  </div>
+
+  <!-- Tile river -->
+  <div class="tile-river" id="tileRiver">
+    <!-- Tiles injected by JS -->
+  </div>
+
+  <!-- Headline -->
+  <div class="headline-wrap">
+    <h1 class="headline">
+      Figma Annual<span class="line2">Conference</span>
+    </h1>
+  </div>
+
+  <p class="scroll-hint">Scroll to explore</p>
+</section>
+
+<script>
+// ── CONFIG ──────────────────────────────────────────────────────────────────
+const TILE_IMAGES = [
+  { src: 'tile_1.png' },
+  { src: 'tile_2.png' },
+  { src: 'tile_3.png' },
+  { src: 'tile_4.png' },
+  { src: 'tile_5.png' },
+  { src: 'tile_6.png' },
+  { src: 'tile_7.png' },
+  { src: 'tile_8.png' },
+];
+
+// Each lane: [yPercent (0–100 of river height), speed px/s, size vw, startX vw, delay s]
+// We'll create multiple copies per image so the river always looks full
+const LANES = [
+  { img: 0, y: 0,   speed: 55,  size: 26, startX: 0,    delay: 0    },
+  { img: 1, y: 5,   speed: 38,  size: 30, startX: 30,   delay: 0.5  },
+  { img: 2, y: 55,  speed: 62,  size: 22, startX: 70,   delay: 0    },
+  { img: 3, y: 50,  speed: 44,  size: 28, startX: 110,  delay: 1.2  },
+  { img: 4, y: 20,  speed: 50,  size: 24, startX: 55,   delay: 0.8  },
+  { img: 5, y: 60,  speed: 35,  size: 20, startX: 145,  delay: 0    },
+  { img: 6, y: 10,  speed: 70,  size: 23, startX: 90,   delay: 0.3  },
+  { img: 7, y: 45,  speed: 48,  size: 27, startX: 185,  delay: 1.5  },
+  // second pass — fill gaps
+  { img: 2, y: 2,   speed: 42,  size: 21, startX: 200,  delay: 0    },
+  { img: 0, y: 55,  speed: 58,  size: 25, startX: 250,  delay: 0.6  },
+  { img: 4, y: 30,  speed: 33,  size: 29, startX: 320,  delay: 1.0  },
+  { img: 6, y: 65,  speed: 65,  size: 22, startX: 170,  delay: 0.2  },
+  { img: 1, y: 40,  speed: 47,  size: 26, startX: -60,  delay: 0    },
+  { img: 7, y: 15,  speed: 39,  size: 23, startX: -100, delay: 1.8  },
+  { img: 3, y: 70,  speed: 72,  size: 20, startX: 380,  delay: 0    },
+  { img: 5, y: 25,  speed: 54,  size: 28, startX: 430,  delay: 0.9  },
+];
+
+// ── BUILD TILES ──────────────────────────────────────────────────────────────
+const river = document.getElementById('tileRiver');
+const tiles = [];
+
+LANES.forEach((lane, i) => {
+  const el = document.createElement('img');
+  el.src = TILE_IMAGES[lane.img].src;
+  el.alt = '';
+  el.className = 'tile';
+
+  // Size relative to vw so it scales
+  const sizePx = () => window.innerWidth * lane.size / 100;
+  el.style.width = `${lane.size}vw`;
+  el.style.height = 'auto';
+  el.style.top = `${lane.y}%`;
+  el.style.left = '0px';
+
+  river.appendChild(el);
+
+  tiles.push({
+    el,
+    speed: lane.speed,           // px per second
+    x: (lane.startX / 100) * window.innerWidth,
+    size: lane.size,
+    delay: lane.delay,
+    started: false,
+    startTime: null,
+  });
+});
+
+// ── ANIMATION LOOP ───────────────────────────────────────────────────────────
+let paused = false;
+let lastTime = null;
+
+function loop(ts) {
+  if (lastTime === null) lastTime = ts;
+  const dt = (ts - lastTime) / 1000; // seconds
+  lastTime = ts;
+
+  if (!paused) {
+    tiles.forEach(t => {
+      // respect per-tile delay (treat startTime as when it first ran)
+      if (!t.started) {
+        if (!t.startTime) t.startTime = ts;
+        if ((ts - t.startTime) / 1000 < t.delay) return;
+        t.started = true;
+      }
+
+      t.x -= t.speed * dt;
+
+      // Wrap: once fully off left edge, jump to right edge
+      const tileW = window.innerWidth * t.size / 100;
+      if (t.x + tileW < -tileW * 0.1) {
+        // Re-enter from right with a bit of randomness
+        t.x = window.innerWidth + Math.random() * 80;
+      }
+
+      t.el.style.transform = `translateX(${t.x}px)`;
+    });
+  }
+
+  requestAnimationFrame(loop);
+}
+
+requestAnimationFrame(ts => { lastTime = ts; requestAnimationFrame(loop); });
+
+// ── HOVER PAUSE ──────────────────────────────────────────────────────────────
+river.addEventListener('mouseenter', () => { paused = true; });
+river.addEventListener('mouseleave', () => { paused = false; });
+
+// ── RESIZE ───────────────────────────────────────────────────────────────────
+// Tile widths are vw via CSS so they auto-scale; no JS needed for sizes.
+</script>
+</body>
+</html>
